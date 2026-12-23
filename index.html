@@ -104,7 +104,7 @@ dialog::backdrop{background:#101612a6}dialog form{display:grid;gap:16px}
     <section id="past" hidden><h2>진행 상황</h2><ul class="rows" id="rows"></ul></section>
   </div>
 </main>
-<dialog id="ask"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><textarea id="askInput" aria-labelledby="askTitle" hidden></textarea><div class="two"><button value="">취소</button><button class="go" value="ok" id="askOk"></button></div></form></dialog>
+<dialog id="ask"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><textarea id="askInput" aria-labelledby="askTitle" hidden></textarea><div class="two"><button value="">닫기</button><button class="go" value="ok" id="askOk"></button></div></form></dialog>
 <script>
 const API = "https://xjwfojkwerzxxvsfxcmd.supabase.co/functions/v1/shop-api";
 const VAPID = "BAG19lDH7MjiAr56g0XA0YosPJgmuaP0F2bxq_5tgtthRlcE36fEALXmnTmt9_Jgu2eG5nD2TVlzyoeurQ5fbi0"; // 알림 서명의 공개 키
@@ -170,8 +170,15 @@ function card(j) {
     await api("fix", { id: j.id, text }); await load();
     say("수정 요청을 받았어요. 고친 게시물을 이 화면에 다시 보여 드릴게요.");
   });
+  const drop = h("button", { className: "link", textContent: "올리지 않고 사진 지우기" });
+  drop.onclick = busy(drop, async () => {
+    const ok = await ask({ title: "이 게시물을 취소할까요?", ok: "취소하고 지우기", text: "만든 게시물과 여기에 쓴 사진을 지워요. 다른 게시물에 쓰는 사진은 남겨요. 되돌릴 수 없어요." });
+    if (!ok) return;
+    await api("discard", { id: j.id }); await load();
+    say("게시물을 취소했어요.");
+  });
   return h("article", { className: "item" }, h("div", { className: "kind" }, h("span", { textContent: KIND[j.type] }), count), box,
-    h("div", { className: "pad" }, ...(j.type === "story" ? [] : [cap, edit, editBtn]), h("div", { className: "two" }, no, yes)));
+    h("div", { className: "pad" }, ...(j.type === "story" ? [] : [cap, edit, editBtn]), h("div", { className: "two" }, no, yes), drop));
 }
 
 const say = (t) => { $("sent").textContent = t; $("sent").hidden = false; $("sent").scrollIntoView({ block: "center" }); };

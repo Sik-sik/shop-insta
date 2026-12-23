@@ -24,6 +24,8 @@ button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #6aa886;outline-offset:2px}
 textarea{font:inherit;width:100%;border:1px solid #9aa79d;border-radius:12px;padding:12px 14px;background:#fff;color:inherit;resize:vertical;min-height:88px;line-height:1.6}
 label{font-weight:650;display:grid;gap:8px}
+.wish{display:grid;gap:10px}.wish textarea{min-height:132px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{width:auto;min-height:44px;padding:8px 14px;border-radius:22px;font-size:16px;font-weight:550;text-align:left}
 .connect{background:var(--ink);color:#fff;border-radius:16px;padding:20px;gap:12px}
 .connect p{color:#cfd8d1;font-size:16px}.connect button{background:#fff;border-color:#fff}
 .item{background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
@@ -73,7 +75,12 @@ dialog::backdrop{background:#101612a6}dialog form{display:grid;gap:16px}
       <input type="file" id="file" accept="image/*,video/mp4,video/quicktime" multiple hidden>
       <button class="pick" id="pick">사진·영상 고르기</button>
       <ul class="picked" id="picked" hidden></ul>
-      <label id="noteBox" hidden>알려 주실 내용 (안 쓰셔도 돼요)<textarea id="note" maxlength="500" placeholder="예: 새 메뉴 들깨 파스타예요"></textarea></label>
+      <div id="noteBox" class="wish" hidden>
+        <label for="note">원하시는 점이 있으면 적어 주세요 (안 쓰셔도 돼요)</label>
+        <textarea id="note" maxlength="500" aria-describedby="noteHelp" placeholder="새 메뉴 이름이나 원하는 느낌을 편하게 적어 주세요"></textarea>
+        <p class="sub" id="noteHelp">아래 예시를 누르면 글이 들어가요. 바꿔 쓰셔도 돼요.</p>
+        <div class="chips" id="chips"></div>
+      </div>
       <div id="sending" hidden><p id="sendText" role="status"></p><progress id="bar" max="100" value="0"></progress></div>
       <button class="go" id="send" hidden></button>
       <p class="sub">한 번에 20개, 파일 하나에 50MB까지 보낼 수 있어요.</p>
@@ -191,6 +198,15 @@ function drawPicked() {
   const n = picked.length; $("picked").hidden = $("noteBox").hidden = $("send").hidden = !n;
   $("send").textContent = `${n}개 보내기`; $("pick").textContent = n ? "더 고르기" : "사진·영상 고르기";
 }
+const WISH = ["글씨체는 둥글둥글하게 해 주세요", "글씨가 너무 크지 않으면 좋겠어요", "음식과 음료를 가운데로 잡아 주세요", "사진에 글씨는 조금만 넣어 주세요", "차분하고 고급스러운 느낌이 좋아요", "새 메뉴예요. 이름은 "];
+$("chips").replaceChildren(...WISH.map((w) => {
+  const b = h("button", { type: "button", textContent: w.endsWith(" ") ? "새 메뉴 이름 알려 주기" : w }), n = $("note");
+  b.onclick = () => {
+    if (!n.value.includes(w.trim())) { const v = n.value.trimEnd(); n.value = ((v ? v + "\n" : "") + w).slice(0, n.maxLength); }
+    n.focus(); n.setSelectionRange(n.value.length, n.value.length);
+  };
+  return b;
+}));
 $("pick").onclick = () => $("file").click();
 $("file").onchange = () => {
   clear(); $("sent").hidden = true;

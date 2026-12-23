@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>우리 가게 인스타</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#eef1ed">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{--bg:#eef1ed;--card:#fff;--ink:#16201a;--sub:#566159;--line:#d5dcd5;--go:#17603d;--go-ink:#fff;--soft:#e2ede5;--warn:#8a4b00;--warn-bg:#fff1dc;--bad:#a3261c;color-scheme:light}
@@ -22,6 +25,8 @@ button.go{background:var(--go);border-color:var(--go);color:var(--go-ink)}
 button.link{min-height:44px;border:0;background:none;text-decoration:underline;text-underline-offset:4px;color:var(--sub);font-weight:550}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #6aa886;outline-offset:2px}
+.alarm{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;gap:10px}
+input[type=url]{font:inherit;width:100%;min-height:54px;border:1px solid #9aa79d;border-radius:12px;padding:12px 14px}
 textarea{font:inherit;width:100%;border:1px solid #9aa79d;border-radius:12px;padding:12px 14px;background:#fff;color:inherit;resize:vertical;min-height:88px;line-height:1.6}
 label{font-weight:650;display:grid;gap:8px}
 .wish{display:grid;gap:10px}.wish textarea{min-height:132px}
@@ -61,11 +66,22 @@ dialog::backdrop{background:#101612a6}dialog form{display:grid;gap:16px}
   <header><h1 id="shop">우리 가게 인스타</h1><p id="who"></p></header>
   <p class="err" id="err" role="alert" hidden></p>
   <p class="sub" id="loading">불러오는 중이에요.</p>
+  <section id="paste" hidden>
+    <h2>받은 링크를 붙여 넣어 주세요</h2>
+    <p class="sub">홈 화면에서 처음 열 때 한 번만 하시면 돼요.</p>
+    <input type="url" id="pasteInput" aria-label="받은 링크" placeholder="https://...">
+    <button class="go" id="pasteBtn">열기</button>
+  </section>
   <div id="app" hidden style="display:grid;gap:36px">
     <section class="connect" id="connect" hidden>
       <h2>인스타 계정을 연결해 주세요</h2>
       <p>한 번만 하시면 돼요. 비밀번호는 저희에게 전달되지 않아요.</p>
       <button id="connectBtn">인스타 연결하기</button>
+    </section>
+    <section class="alarm" id="alarm" hidden>
+      <p id="alarmText" role="status"></p>
+      <button class="go" id="alarmBtn" hidden></button>
+      <button class="link" id="alarmOff" hidden>알림 끄기</button>
     </section>
     <section id="review" hidden><h2>올리기 전에 확인해 주세요</h2><div id="reviewList" style="display:grid;gap:18px"></div></section>
     <section>
@@ -91,7 +107,16 @@ dialog::backdrop{background:#101612a6}dialog form{display:grid;gap:16px}
 <dialog id="ask"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><textarea id="askInput" aria-labelledby="askTitle" hidden></textarea><div class="two"><button value="">취소</button><button class="go" value="ok" id="askOk"></button></div></form></dialog>
 <script>
 const API = "https://xjwfojkwerzxxvsfxcmd.supabase.co/functions/v1/shop-api";
-const key = location.hash.slice(1), $ = (id) => document.getElementById(id);
+const VAPID = "BAG19lDH7MjiAr56g0XA0YosPJgmuaP0F2bxq_5tgtthRlcE36fEALXmnTmt9_Jgu2eG5nD2TVlzyoeurQ5fbi0"; // 알림 서명의 공개 키
+const KEY = /^[0-9a-f]{48}$/, $ = (id) => document.getElementById(id);
+// 저장을 막아 둔 브라우저에서도 화면은 떠야 한다
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+let key = location.hash.slice(1);
+// 홈 화면 아이콘으로 열면 주소 뒤 열쇠가 빠질 수 있어, 저장해 둔 것을 쓴다
+if (!KEY.test(key) && standalone && KEY.test(store.get("shopKey") ?? "")) { key = store.get("shopKey"); history.replaceState(null, "", "#" + key); }
+addEventListener("hashchange", () => location.reload());
 const KIND = { reel: "릴스", post: "게시물", story: "스토리" };
 const MAX = 50 * 1024 * 1024, OK = /\.(jpe?g|png|webp|heic|heif|mp4|mov)$/i;
 let data, picked = [];
@@ -244,8 +269,54 @@ $("send").onclick = busy($("send"), async () => {
   } finally { $("pick").disabled = false; $("picked").inert = false; $("sending").hidden = true; }
 });
 
-if (!/^[0-9a-f]{48}$/.test(key)) { $("loading").hidden = true; fail(new Error("링크가 완전하지 않아요. 받은 링크를 처음부터 끝까지 복사해 열어 주세요.")); }
-else load().catch((e) => { $("loading").hidden = true; fail(e); });
+// 승인 알림
+const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const current = async () => (await (await navigator.serviceWorker.register("sw.js")).pushManager.getSubscription());
+function alarm(text, { button, off } = {}) {
+  $("alarm").hidden = false; $("alarmText").textContent = text;
+  $("alarmBtn").hidden = !button; $("alarmOff").hidden = !off;
+  if (button) { $("alarmBtn").textContent = button[0]; $("alarmBtn").onclick = busy($("alarmBtn"), button[1]); }
+}
+const offer = () => alarm("올릴 게시물이 준비되면 휴대폰 알림으로 알려 드려요.", { button: ["알림 받기", turnOn] });
+const isOn = () => alarm("이 휴대폰으로 알림을 받고 있어요.", { off: true });
+async function turnOn() {
+  // 아이폰은 버튼을 누른 바로 그때 물어봐야 창이 뜬다
+  if (await Notification.requestPermission() !== "granted") return drawAlarm();
+  let sub;
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    const reg = await navigator.serviceWorker.ready;
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(VAPID.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)) });
+  } catch { throw new Error("알림을 켜지 못했어요. 잠시 뒤에 다시 눌러 주세요."); }
+  await api("subscribe", { sub: sub.toJSON() });
+  store.set("push:" + key, "1"); isOn();
+}
+$("alarmOff").onclick = busy($("alarmOff"), async () => {
+  const sub = await current();
+  // 구독 자체는 지우지 않는다. 같은 휴대폰으로 보는 다른 가게의 알림이 함께 꺼지기 때문
+  if (sub) await api("unsubscribe", { endpoint: sub.endpoint });
+  store.set("push:" + key, null); offer();
+});
+async function drawAlarm() {
+  if (/KAKAOTALK/i.test(navigator.userAgent)) return alarm("카카오톡 안에서는 알림을 켤 수 없어요.", { button: ["다른 브라우저로 열기", async () => { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); }] });
+  if (ios && !standalone) return alarm("아이폰에서 알림을 받으려면 Safari의 공유 버튼을 누르고 '홈 화면에 추가'를 한 뒤, 새로 생긴 아이콘으로 열어 주세요. 열었을 때 링크를 물으면 복사한 링크를 붙여 넣으시면 돼요.", { button: ["링크 복사하기", async () => { await navigator.clipboard.writeText(location.href); $("alarmBtn").textContent = "복사했어요"; }] });
+  if (!canPush) return;
+  if (Notification.permission === "denied") return alarm("알림이 차단돼 있어요. 휴대폰이나 브라우저 설정에서 이 화면의 알림을 허용해 주세요.");
+  const sub = store.get("push:" + key) && Notification.permission === "granted" ? await current() : null;
+  if (!sub) return offer();
+  isOn(); api("subscribe", { sub: sub.toJSON() }).catch(() => {}); // 주소가 바뀌었을 수 있어 다시 알려 둔다
+}
+
+$("pasteBtn").onclick = () => {
+  const found = $("pasteInput").value.match(/[0-9a-f]{48}/);
+  if (!found) return fail(new Error("링크를 처음부터 끝까지 붙여 넣어 주세요."));
+  location.hash = found[0];
+};
+if (!KEY.test(key)) {
+  $("loading").hidden = true;
+  if (standalone) $("paste").hidden = false;
+  else fail(new Error("링크가 완전하지 않아요. 받은 링크를 처음부터 끝까지 복사해 열어 주세요."));
+} else load().then(() => { store.set("shopKey", key); return drawAlarm().catch(() => {}); }).catch((e) => { $("loading").hidden = true; fail(e); });
 </script>
 </body>
 </html>

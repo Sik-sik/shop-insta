@@ -1,0 +1,11 @@
+{
+  "name": "우리 가게 인스타",
+  "short_name": "가게 인스타",
+  "display": "standalone",
+  "background_color": "#eef1ed",
+  "theme_color": "#eef1ed",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

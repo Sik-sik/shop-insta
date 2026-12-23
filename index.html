@@ -198,7 +198,7 @@ function drawPicked() {
   const n = picked.length; $("picked").hidden = $("noteBox").hidden = $("send").hidden = !n;
   $("send").textContent = `${n}개 보내기`; $("pick").textContent = n ? "더 고르기" : "사진·영상 고르기";
 }
-const WISH = ["글씨체는 둥글둥글하게 해 주세요", "글씨가 너무 크지 않으면 좋겠어요", "음식과 음료를 가운데로 잡아 주세요", "사진에 글씨는 조금만 넣어 주세요", "차분하고 고급스러운 느낌이 좋아요", "새 메뉴예요. 이름은 "];
+const WISH = ["글씨체는 둥글둥글하게 해 주세요", "글씨가 너무 크지 않으면 좋겠어요", "음식과 음료를 가운데로 잡아 주세요", "메뉴 이름과 가격을 사진 아래에 넣어 주세요", "사진에 글씨는 조금만 넣어 주세요", "차분하고 고급스러운 느낌이 좋아요", "새 메뉴예요. 이름은 "];
 $("chips").replaceChildren(...WISH.map((w) => {
   const b = h("button", { type: "button", textContent: w.endsWith(" ") ? "새 메뉴 이름 알려 주기" : w }), n = $("note");
   b.onclick = () => {

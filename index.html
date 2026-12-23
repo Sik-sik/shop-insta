@@ -70,7 +70,7 @@ dialog::backdrop{background:#101612a6}dialog form{display:grid;gap:16px}
     <section id="review" hidden><h2>올리기 전에 확인해 주세요</h2><div id="reviewList" style="display:grid;gap:18px"></div></section>
     <section>
       <h2>사진·영상 보내기</h2>
-      <p class="sub">음식, 매장, 만드는 모습 무엇이든 좋아요. 받은 자료로 게시물을 만들어 이 화면에 보여 드려요.</p>
+      <p class="sub" id="what">음식, 매장, 만드는 모습 무엇이든 좋아요. 받은 자료로 게시물을 만들어 이 화면에 보여 드려요.</p>
       <p class="note" id="sent" role="status" hidden></p>
       <input type="file" id="file" accept="image/*,video/mp4,video/quicktime" multiple hidden>
       <button class="pick" id="pick">사진·영상 고르기</button>
@@ -164,6 +164,7 @@ const got = (u) => h("li", {}, h("div", { className: "th n", textContent: u.coun
 
 function draw() {
   const review = data.jobs.filter((j) => j.status === "review").reverse(), rest = data.jobs.filter((j) => j.status !== "review");
+  if (data.shop.includes("네일")) drawChips(true);
   $("shop").textContent = data.shop; document.title = `${data.shop} 인스타`; $("who").textContent = `@${data.username}`;
   $("connect").hidden = data.connected;
   $("review").hidden = !review.length; $("reviewList").replaceChildren(...review.map(card));
@@ -199,14 +200,20 @@ function drawPicked() {
   $("send").textContent = `${n}개 보내기`; $("pick").textContent = n ? "더 고르기" : "사진·영상 고르기";
 }
 const WISH = ["글씨체는 둥글둥글하게 해 주세요", "글씨가 너무 크지 않으면 좋겠어요", "음식과 음료를 가운데로 잡아 주세요", "메뉴 이름과 가격을 사진 아래에 넣어 주세요", "사진에 글씨는 조금만 넣어 주세요", "차분하고 고급스러운 느낌이 좋아요", "새 메뉴예요. 이름은 "];
-$("chips").replaceChildren(...WISH.map((w) => {
-  const b = h("button", { type: "button", textContent: w.endsWith(" ") ? "새 메뉴 이름 알려 주기" : w }), n = $("note");
-  b.onclick = () => {
-    if (!n.value.includes(w.trim())) { const v = n.value.trimEnd(); n.value = ((v ? v + "\n" : "") + w).slice(0, n.maxLength); }
-    n.focus(); n.setSelectionRange(n.value.length, n.value.length);
-  };
-  return b;
-}));
+const NAIL_WISH = ["글씨체는 둥글둥글하게 해 주세요", "글씨가 너무 크지 않으면 좋겠어요", "손톱이 잘 보이게 크게 잡아 주세요", "사진에 어우러지게 깔끔하게 해 주세요", "사진에 글씨는 조금만 넣어 주세요", "차분하고 고급스러운 느낌이 좋아요", "이번 디자인 이름은 "];
+// 가게 이름에 "네일"이 있으면 네일샵용 예시와 안내를 보여 준다
+function drawChips(nail) {
+  $("chips").replaceChildren(...(nail ? NAIL_WISH : WISH).map((w) => {
+    const b = h("button", { type: "button", textContent: w.endsWith(" ") ? (nail ? "디자인 이름 알려 주기" : "새 메뉴 이름 알려 주기") : w }), n = $("note");
+    b.onclick = () => {
+      if (!n.value.includes(w.trim())) { const v = n.value.trimEnd(); n.value = ((v ? v + "\n" : "") + w).slice(0, n.maxLength); }
+      n.focus(); n.setSelectionRange(n.value.length, n.value.length);
+    };
+    return b;
+  }));
+  if (nail) { $("what").textContent = "네일 디자인, 가게 모습, 시술하는 모습 무엇이든 좋아요. 받은 자료로 게시물을 만들어 이 화면에 보여 드려요."; $("note").placeholder = "디자인 이름이나 원하는 느낌을 편하게 적어 주세요"; }
+}
+drawChips(false);
 $("pick").onclick = () => $("file").click();
 $("file").onchange = () => {
   clear(); $("sent").hidden = true;
